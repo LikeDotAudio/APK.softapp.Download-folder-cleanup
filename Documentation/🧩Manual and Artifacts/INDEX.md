@@ -8,4 +8,5 @@ How to use it and how it is built.
 | Page | What |
 |---|---|
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Architecture — Download folder cleanup |
+| [SMOKE.md](SMOKE.md) | Smoke test — Download folder cleanup |
 <!-- /wiki:index -->
