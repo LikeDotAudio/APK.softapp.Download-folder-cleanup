@@ -8,7 +8,7 @@ their own tree, run `cleanup_downloads` on it, and check the three things the to
 promises: the archive layout, the undo script, and that a dry run changes nothing.
 
 The GUI is stubbed rather than driven. `CleanupApp.cleanup_downloads` is the whole
-logic and it touches Tkinter only through `self.log` and `messagebox.askyesno`, so
+logic and it touches Tkinter only through `self.log` and `messagebox.showinfo` (`askyesno` is patched only to prove nothing prompts), so
 a stub with those two members exercises every path without a display -- which
 matters, because there is no display on a CI runner.
 """
