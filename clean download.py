@@ -9,9 +9,12 @@ the CATEGORIES table below, with sub-folders collected under `Archived Folders/`
 WHAT IS REVERSIBLE AND WHAT IS NOT
 
   Step 0  chmods anything unwritable to writable. NOT recorded, NOT undone.
-  Step 1  DELETES a folder when a `.zip` of the same name sits beside it.
-          **This is the one irreversible act, and `undo_cleanup.sh` does not
-          cover it** -- it can only tell you to unzip the archive again.
+  Step 1  ARCHIVES a folder when a `.zip` of the same name sits beside it:
+          it moves into `ARCHIVE <timestamp>/Redundant Folders/` (the name is
+          `redundant_dir`, configurable), never over an existing entry, with an
+          undo line. Nothing is deleted. (Until 2026-10-30 this step deleted the
+          folder -- the one act the undo could not walk back; owner's decision:
+          archive it instead.)
   Step 2  moves every remaining item. Fully reversible.
 
 `undo_cleanup.sh` lives INSIDE the archive folder it undoes, so deleting the
@@ -21,9 +24,8 @@ for the part that happened -- it used to be written only after the last move
 succeeded, which meant a crash left a half-reorganised directory and NO UNDO AT
 ALL.
 
-MUST NOT run its deletions without asking. `--dry-run` (and the GUI's DRY RUN
-button, which is the default first press) walks and logs every intended move and
-deletion and touches nothing.
+MUST NOT delete anything. The DRY RUN button (the default first press) walks
+and logs every intended move and touches nothing.
 """
 
 import os
@@ -47,6 +49,23 @@ CATEGORIES = {
     'Code': ['.py', '.js', '.html', '.css', '.c', '.cpp', '.h', '.java', '.go', '.rs', '.json', '.xml']
 }
 
+# Where Step 1 puts a folder made redundant by a same-named .zip, inside the
+# run's ARCHIVE folder. Passed as `redundant_dir` to change it per run.
+REDUNDANT_DIR = "Redundant Folders"
+
+
+def unique_destination(path):
+    """`path`, or `path (2)`, `path (3)`, ... -- the first that does not exist.
+
+    No move in this tool ever lands on an existing file or folder."""
+    if not os.path.lexists(path):
+        return path
+    n = 2
+    while os.path.lexists(f"{path} ({n})"):
+        n += 1
+    return f"{path} ({n})"
+
+
 def get_category(filename):
     """Determine the category based on the file extension."""
     _, extension = os.path.splitext(filename)
@@ -55,16 +74,6 @@ def get_category(filename):
         if extension in extensions:
             return category
     return 'Others'
-
-def remove_readonly(func, path, exc):
-    """Clear the read-only bit and retry, so rmtree can remove a locked file.
-
-    Passed as `onexc=`, not `onerror=`: the latter is deprecated as of Python
-    3.12 -- the interpreter this runs on -- and hands the handler an exc_info
-    triple this function never used. `onexc` passes the exception itself.
-    """
-    os.chmod(path, stat.S_IWRITE)
-    func(path)
 
 class CleanupApp:
     def __init__(self, root):
@@ -99,7 +108,7 @@ class CleanupApp:
         self.log_area.pack(pady=5, fill=tk.BOTH, expand=True)
         
         # Action button
-        # DRY RUN is the first press, and "Clean Folder!" is disabled until it
+        # DRY RUN is the first press, and "Archive Folder Contents!" is disabled until it
         # has happened at least once. The destructive button being the only
         # button is what made the log a report rather than a preview.
         self.dry_btn = tk.Button(root, text="DRY RUN — show me what would happen",
@@ -107,7 +116,7 @@ class CleanupApp:
                                  font=("Helvetica", 12, "bold"), pady=5)
         self.dry_btn.pack(pady=(10, 4), fill=tk.X)
 
-        self.clean_btn = tk.Button(root, text="Clean Folder!", command=self.run_cleanup, bg="#d9534f", fg="white", font=("Helvetica", 12, "bold"), pady=5, state=tk.DISABLED)
+        self.clean_btn = tk.Button(root, text="Archive Folder Contents!", command=self.run_cleanup, bg="#d9534f", fg="white", font=("Helvetica", 12, "bold"), pady=5, state=tk.DISABLED)
         self.clean_btn.pack(pady=(0, 10), fill=tk.X)
 
     def undo(self, line):
@@ -167,11 +176,11 @@ class CleanupApp:
                 self.undo_file.close()
                 self.undo_file = None
 
-    def cleanup_downloads(self, downloads_directory, dry_run=False):
+    def cleanup_downloads(self, downloads_directory, dry_run=False, redundant_dir=REDUNDANT_DIR):
         """The main logic for organizing the downloads folder.
 
         `dry_run` walks and logs exactly what a real run would do and touches
-        nothing -- no chmod, no delete, no move, no archive folder. The whole
+        nothing -- no chmod, no move, no archive folder. The whole
         cleanup was already a sequence of logged decisions; this makes the log
         the first pass.
         """
@@ -231,32 +240,24 @@ class CleanupApp:
                         n_files = sum(len(f) for _, _, f in os.walk(folder_path))
                         self.log(f"\n'{folder_name}' is redundant — the compressed '{item}' is beside it.")
 
+                        destination = unique_destination(
+                            os.path.join(archive_path, redundant_dir, folder_name))
+                        shown = os.path.relpath(destination, downloads_directory)
                         if self.dry_run:
-                            self.log(f"WOULD DELETE {folder_path} ({n_files} file(s)).")
+                            self.log(f"WOULD ARCHIVE {folder_path} ({n_files} file(s)) -> {shown}")
                             continue
 
-                        # ONE PROMPT PER DELETION, not one for the whole run.
-                        # This is the only step that cannot be walked back, and
-                        # a global "yes" taken at the start of a long run is not
-                        # consent to the fourth folder it happens to reach.
-                        if not messagebox.askyesno(
-                                "Delete redundant folder?",
-                                f"Delete '{folder_name}' and the {n_files} file(s) in it?\n\n"
-                                f"{folder_path}\n\n"
-                                f"THIS CANNOT BE UNDONE by undo_cleanup.sh. The only way back "
-                                f"is to unzip '{item}' again."):
-                            self.log("Kept (you said no).")
-                            self.undo(f"# KEPT redundant folder '{folder_name}' — you declined the delete.")
-                            continue
-
-                        self.log(f"Deleting {folder_path} ({n_files} file(s))...")
+                        # Archived, not deleted (owner's decision 2026-10-30):
+                        # the zip beside it makes it redundant, not worthless,
+                        # and a move is the one thing the undo script can reverse.
                         try:
-                            shutil.rmtree(folder_path, onexc=remove_readonly)
-                            self.log("Done.")
-                            self.undo(f"# REDUNDANT FOLDER DELETED: '{folder_name}' ({n_files} file(s))")
-                            self.undo(f"# To restore it, you can simply unzip '{item}' again.\n")
+                            os.makedirs(os.path.dirname(destination), exist_ok=True)
+                            shutil.move(folder_path, destination)
+                            self.log(f"Archived {folder_name} -> {shown}")
+                            self.undo(f"# REDUNDANT FOLDER ARCHIVED: '{folder_name}' ({n_files} file(s)) — '{item}' sits beside it")
+                            self.undo(f"mv \"{destination}\" \"{folder_path}\"")
                         except Exception as e:
-                            self.log(f"Failed to delete {folder_path}: {e}")
+                            self.log(f"Failed to archive {folder_path}: {e}")
 
         # The archive folder already exists unless this is a dry run -- it is
         # created up front so the undo script has somewhere to live.
@@ -279,7 +280,7 @@ class CleanupApp:
                 # Categorize file
                 category = get_category(item)
                 category_directory = os.path.join(archive_path, category)
-                destination_path = os.path.join(category_directory, item)
+                destination_path = unique_destination(os.path.join(category_directory, item))
 
                 if self.dry_run:
                     self.log(f"WOULD move {item} -> {category}/")
@@ -291,7 +292,7 @@ class CleanupApp:
                 
             elif os.path.isdir(item_path):
                 # Move folder to "Archived Folders"
-                destination_path = os.path.join(archived_folders_path, item)
+                destination_path = unique_destination(os.path.join(archived_folders_path, item))
 
                 if self.dry_run:
                     self.log(f"WOULD move folder {item} -> Archived Folders/")

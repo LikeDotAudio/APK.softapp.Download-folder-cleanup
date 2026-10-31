@@ -112,27 +112,47 @@ def test_the_undo_script_names_every_move(mod, tmp_path, monkeypatch):
     assert os.access(undo, os.X_OK), "the undo script must be executable"
 
 
-def test_a_refused_deletion_keeps_the_folder(mod, tmp_path, monkeypatch):
+def test_a_redundant_folder_is_archived_not_deleted(mod, tmp_path, monkeypatch):
     make_tree(tmp_path)
-    run(mod, tmp_path, answer=False, monkeypatch=monkeypatch)
-
-    # Answering no to the prompt must leave the folder alone. It is then moved
-    # like any other folder rather than deleted.
-    arch = archive_of(tmp_path)
-    assert (arch / "Archived Folders" / "bundle").is_dir()
-    assert "KEPT" in (arch / "undo_cleanup.sh").read_text()
-
-
-def test_an_accepted_deletion_is_recorded_in_the_undo(mod, tmp_path, monkeypatch):
-    make_tree(tmp_path)
-    run(mod, tmp_path, answer=True, monkeypatch=monkeypatch)
+    app = run(mod, tmp_path, monkeypatch=monkeypatch)
 
     arch = archive_of(tmp_path)
+    kept = arch / "Redundant Folders" / "bundle"
+    assert (kept / "one.txt").read_text() == "1" and (kept / "two.txt").read_text() == "2"
+    assert (arch / "Compressed" / "bundle.zip").is_file()
     assert not (tmp_path / "bundle").exists()
-    assert not (arch / "Archived Folders" / "bundle").exists()
     text = (arch / "undo_cleanup.sh").read_text()
-    assert "REDUNDANT FOLDER DELETED" in text
-    assert "unzip" in text, "the undo must say the one thing it cannot do for you"
+    assert "REDUNDANT FOLDER ARCHIVED" in text
+    assert f'mv "{kept}" "{tmp_path / "bundle"}"' in text, "the archive move must be undoable"
+    assert not any("delet" in line.lower() for line in app.lines)
+
+
+def test_the_redundant_folder_name_is_configurable(mod, tmp_path, monkeypatch):
+    make_tree(tmp_path)
+    monkeypatch.setattr(mod.messagebox, "showinfo", lambda *a, **k: None)
+    app = Stub(mod)
+    mod.CleanupApp.cleanup_downloads(app, str(tmp_path), redundant_dir="Expanded zips")
+    assert (archive_of(tmp_path) / "Expanded zips" / "bundle" / "one.txt").is_file()
+
+
+def test_archiving_never_overwrites(mod, tmp_path):
+    taken = tmp_path / "bundle"
+    taken.mkdir()
+    (tmp_path / "bundle (2)").mkdir()
+    assert mod.unique_destination(str(tmp_path / "fresh")) == str(tmp_path / "fresh")
+    assert mod.unique_destination(str(taken)) == str(tmp_path / "bundle (3)")
+
+
+def test_the_undo_script_restores_everything(mod, tmp_path, monkeypatch):
+    make_tree(tmp_path)
+    before = sorted(str(p.relative_to(tmp_path)) for p in tmp_path.rglob("*"))
+    run(mod, tmp_path, monkeypatch=monkeypatch)
+    undo = archive_of(tmp_path) / "undo_cleanup.sh"
+    import subprocess
+    subprocess.run(["bash", str(undo)], check=True)
+    after = sorted(str(p.relative_to(tmp_path)) for p in tmp_path.rglob("*")
+                   if not str(p.relative_to(tmp_path)).startswith("ARCHIVE "))
+    assert before == after, "the undo must put back every file and folder, the redundant one included"
 
 
 def test_dry_run_changes_nothing(mod, tmp_path, monkeypatch):
@@ -143,7 +163,7 @@ def test_dry_run_changes_nothing(mod, tmp_path, monkeypatch):
 
     after = sorted(str(p.relative_to(tmp_path)) for p in tmp_path.rglob("*"))
     assert before == after, "a dry run wrote to the disk"
-    assert any("WOULD DELETE" in line for line in app.lines)
+    assert any("WOULD ARCHIVE" in line for line in app.lines)
     assert any("WOULD move" in line for line in app.lines)
 
 
@@ -151,7 +171,7 @@ def test_dry_run_never_asks(mod, tmp_path, monkeypatch):
     make_tree(tmp_path)
 
     def explode(*a, **k):
-        raise AssertionError("a dry run must not prompt for a deletion")
+        raise AssertionError("nothing prompts: no step deletes any more")
 
     monkeypatch.setattr(mod.messagebox, "askyesno", explode)
     monkeypatch.setattr(mod.messagebox, "showinfo", lambda *a, **k: None)

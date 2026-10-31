@@ -13,9 +13,9 @@ A desktop tidier for one folder. `clean download.py` (~300 lines) and `test_clea
 | Boundary Integrity | 2 | The logic sits in a method of the window class; it is stubbed in tests rather than separated |
 | Duplication Control | 3 | Nothing copied |
 | Testing & Contracts | 3 | 6 tests on a temp tree, including the dry run and the undo script |
-| Change management | 2 | Unversioned desktop tool; the destructive step is documented in the module header |
+| Change management | 2 | Unversioned desktop tool; the behaviour change is documented in the module header |
 
 ## Findings
-1. **Good: dry run first, undo before the first act, one prompt per deletion.** See PRINCIPLES.
-2. **The irreversible step.** Step 1 deletes a folder whose `.zip` sits beside it; the undo script cannot restore it. Moving such a folder into the archive instead of deleting it would make the whole run reversible — an owner's call on behaviour (Needs owner: decide).
-3. **Logic inside the window class — kept by design.** `CleanupApp.cleanup_downloads` holds the whole logic but reaches Tkinter only via `self.log` and `messagebox.askyesno`, so the tests drive every path with a two-member stub and no display; lifting it out would add a second interface for a one-window tool and buy no test it lacks.
+1. **Good: dry run first, undo before the first move.** See PRINCIPLES.
+2. **Good: nothing is deleted.** Step 1 archives a redundant expanded folder (owner's decision 2026-10-30), so the undo script reverses the whole run; destinations never overwrite.
+3. **Logic inside the window class — kept by design.** `CleanupApp.cleanup_downloads` holds the whole logic but reaches Tkinter only via `self.log` and `messagebox.showinfo`, so the tests drive every path with a two-member stub and no display; lifting it out would add a second interface for a one-window tool and buy no test it lacks.
