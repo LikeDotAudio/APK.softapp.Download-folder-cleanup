@@ -18,4 +18,4 @@ A desktop tidier for one folder. `clean download.py` (~300 lines) and `test_clea
 ## Findings
 1. **Good: dry run first, undo before the first act, one prompt per deletion.** See PRINCIPLES.
 2. **The irreversible step.** Step 1 deletes a folder whose `.zip` sits beside it; the undo script cannot restore it. Moving such a folder into the archive instead of deleting it would make the whole run reversible — an owner's call on behaviour (Needs owner: decide).
-3. **Logic inside the window class.** `CleanupApp.cleanup_downloads` holds the whole logic; it reaches Tkinter only via `self.log` and `messagebox.askyesno`, which the tests stub.
+3. **Logic inside the window class — kept by design.** `CleanupApp.cleanup_downloads` holds the whole logic but reaches Tkinter only via `self.log` and `messagebox.askyesno`, so the tests drive every path with a two-member stub and no display; lifting it out would add a second interface for a one-window tool and buy no test it lacks.

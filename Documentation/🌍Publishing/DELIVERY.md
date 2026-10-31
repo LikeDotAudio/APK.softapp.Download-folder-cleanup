@@ -12,3 +12,4 @@
 ## Delivered from the 2026-10-30 audit
 
 - **CC-06 wiki (from the SDK/contracts audit)** — the repository had no wiki; `Documentation/` lanes added by `.apk.scripts/wiki.py`, with this delivery page, principles, architecture, an audit and a root README.
+- **Logic inside the window class** — Kept by design: the logic touches Tkinter only through `self.log` and `messagebox.askyesno`, which the tests stub, so every path is tested without a display (see the audit).
