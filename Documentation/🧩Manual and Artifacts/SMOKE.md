@@ -4,12 +4,12 @@ Is `Download folder cleanup` deployed? Written by `.apk.scripts/smoke.py` from t
 
 ← [Wiki home](../README.md)
 
-**❌ FAIL** — 0/1 checks, since 2026-10-30 22:43 EDT
+**✅ PASS** — 1/1 checks, since 2026-11-12 00:15 EST
 
 | Check | Target | Result | Detail |
 |---|---|---|---|
-| pushed | [APK.softapp.Download-folder-cleanup](https://github.com/LikeDotAudio/APK.softapp.Download-folder-cleanup.git) | ❌ | 1 commit(s) not pushed |
+| pushed | [APK.softapp.Download-folder-cleanup](https://github.com/LikeDotAudio/APK.softapp.Download-folder-cleanup.git) | ✅ | HEAD is on origin |
 
 Re-run: `python3 .apk.scripts/smoke.py PODS/POD.THIN/Softapps/MANAGEMENT_AND_UTILITIES/MANAGEMENT.DataMigration/Download folder cleanup`
 
-<!-- smoke:sig 3b213d34f466 since 2026-10-30 22:43 EDT -->
+<!-- smoke:sig bef695a92413 since 2026-11-12 00:15 EST -->
