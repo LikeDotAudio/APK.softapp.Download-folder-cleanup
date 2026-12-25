@@ -17,6 +17,8 @@ python3 -m pytest -q test_clean_download.py # 8 passed
 * **Nested in**: MANAGEMENT.DataMigration (`.gitmodules`), as its own repository. Desktop tool: no bus, no port.
 * **Remote Repository**: `https://github.com/LikeDotAudio/APK.softapp.Download-folder-cleanup.git`
 
+**Docs:** [Manual](Documentation/%F0%9F%A7%A9Manual%20and%20Artifacts/MANUAL.md) · [Contracts](Documentation/%F0%9F%A4%9DStandards%20and%20Protocols/CONTRACTS.md) · [Character](Documentation/%F0%9F%8F%9BPhilosophy/CHARACTER.md) · [Development ideas](Documentation/%F0%9F%92%A1Notes%20and%20Ideas/DEVELOPMENT-IDEAS.md)
+
 <!-- wiki:smoke -->
 **Smoke test** — ✅ PASS 1/1 since 2026-11-12 00:15 EST — [results](Documentation/%F0%9F%A7%A9Manual%20and%20Artifacts/SMOKE.md)
 <!-- /wiki:smoke -->
